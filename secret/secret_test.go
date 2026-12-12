@@ -157,3 +157,24 @@ func TestParseSecretList_Drift(t *testing.T) {
 		require.ErrorIs(t, err, client.ErrUnexpectedFormat, raw)
 	}
 }
+
+// Captured from `sbx secret ls --sandbox shapeprobe --json` at sbx v0.56.0,
+// after `set-custom --header X-Custom-Key --header X-Two`.
+const lsJSONHeaders = `{"secrets":[],"custom_secrets":[{"scope":"shapeprobe","targets":["api.probe.test"],"env":"PROBE_K","headers":["X-Custom-Key","X-Two"],"placeholder":"sbx-cs-ZN1M4sEctAbCksCb","secret":"anothe******","header_binding":"named"}],"shadowed_services":[],"env_only_count":0}`
+
+func TestSetCustomHeaders(t *testing.T) {
+	argFile := filepath.Join(t.TempDir(), "args.txt")
+	c := recordingClient(t, argFile)
+	require.NoError(t, SetCustom(context.Background(), c, "sb", CustomSecret{
+		Host: "api.example.com", Env: "API_KEY", Value: "sk-12345678", Headers: []string{"X-Custom-Key", "X-Two"},
+	}))
+	data, _ := os.ReadFile(argFile)
+	require.Contains(t, string(data), "secret set-custom --sandbox sb --host api.example.com --env API_KEY --header X-Custom-Key --header X-Two --value-stdin\n")
+
+	got, err := parseSecretList(lsJSONHeaders)
+	require.NoError(t, err)
+	require.Equal(t, []Custom{{
+		Scope: "shapeprobe", Targets: "api.probe.test", Env: "PROBE_K", Placeholder: "sbx-cs-ZN1M4sEctAbCksCb",
+		ValueMasked: "anothe******", Headers: []string{"X-Custom-Key", "X-Two"}, HeaderBinding: "named",
+	}}, got.Custom)
+}
