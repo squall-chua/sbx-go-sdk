@@ -115,7 +115,8 @@ type loadConfig struct {
 // flag for validate.
 //
 // Added in sbx v0.51.0. The parent must be an agent still embedded in the
-// CLI: at v0.51.0 gemini, claude-bedrock and claude-vertex resolve, while
+// CLI: at v0.56.0 claude-bedrock and claude-vertex resolve (gemini did at
+// v0.51.0 and was retired in v0.53.0), while
 // agents moved to published kits (claude, shell, ...) are refused as "no
 // longer a built-in agent", and an OCI reference or a path is not accepted.
 // Resolved, Extends is empty, Sandbox carries the parent's block and

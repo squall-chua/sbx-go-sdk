@@ -41,9 +41,9 @@ func TestSmoke_KitOffline(t *testing.T) {
 	require.Equal(t, "fixture-kit", info.Name)
 }
 
-// gemini is one of the few agents still embedded at sbx v0.51.0, so it is a
-// parent --resolved can merge without network. claude and shell are refused
-// ("no longer a built-in agent").
+// claude-bedrock is one of the few agents still embedded at sbx v0.56.0, so it
+// is a parent --resolved can merge without network. claude and shell are
+// refused ("no longer a built-in agent"); gemini was retired in v0.53.0.
 func TestSmoke_KitResolved(t *testing.T) {
 	ctx := context.Background()
 	c, err := client.New(ctx, client.WithAutoStart())
@@ -52,17 +52,17 @@ func TestSmoke_KitResolved(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "child")
 	require.NoError(t, os.MkdirAll(dir, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "spec.yaml"), []byte(
-		"schemaVersion: \"2\"\nkind: sandbox\nname: child\nversion: 0.1.0\nextends: gemini\n"+
+		"schemaVersion: \"2\"\nkind: sandbox\nname: child\nversion: 0.1.0\nextends: claude-bedrock\n"+
 			"environment:\n  variables:\n    FROM_CHILD: \"1\"\n"), 0o644))
 
 	plain, err := kit.InspectWith(ctx, c, dir)
 	require.NoError(t, err)
-	require.Equal(t, "gemini", plain.Extends)
+	require.Equal(t, "claude-bedrock", plain.Extends)
 	require.Empty(t, plain.Sandbox, "unresolved, the child declares no sandbox block")
 
 	res, err := kit.InspectWith(ctx, c, dir, kit.WithResolved())
 	require.NoError(t, err)
 	require.Empty(t, res.Extends, "resolving consumes extends:")
-	require.Contains(t, string(res.Sandbox), "gemini", "the parent's sandbox block is merged in")
+	require.Contains(t, string(res.Sandbox), "claude-code", "the parent's sandbox block is merged in")
 	require.Contains(t, string(res.Environment), "FROM_CHILD", "the child's own keys survive")
 }
