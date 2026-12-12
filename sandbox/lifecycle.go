@@ -89,15 +89,18 @@ type removeConfig struct{ force bool }
 // RemoveOption configures Remove.
 type RemoveOption func(*removeConfig)
 
-// WithForce removes the sandbox even when it is in use — for example with an
-// open SSH connection (`?force=true`, matching `sbx rm --force`).
+// WithForce removes the sandbox even when it is running or in use — for
+// example with an open SSH connection (`?force=true`, matching `sbx rm
+// --force`).
 //
-// A merely running sandbox does not need this; a plain Remove stops and deletes
-// it. Force is for an active session, which became reachable in v0.37.0 now
-// that feature.ssh defaults to enabled.
+// Since sbx v0.55.0 a running sandbox needs this too: without it the daemon
+// refuses with 409 "sandbox_in_use" (client.ErrSandboxInUse), so Stop first or
+// pass WithForce. Through v0.51.0 a plain Remove stopped and deleted a running
+// sandbox.
 func WithForce() RemoveOption { return func(c *removeConfig) { c.force = true } }
 
-// Remove deletes the sandbox (REST DELETE; no confirmation prompt).
+// Remove deletes the sandbox (REST DELETE; no confirmation prompt). A running
+// sandbox is refused with client.ErrSandboxInUse unless WithForce is given.
 func (s *Sandbox) Remove(ctx context.Context, opts ...RemoveOption) error {
 	var cfg removeConfig
 	for _, o := range opts {

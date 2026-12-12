@@ -34,7 +34,7 @@ func TestSmoke_TemplateSaveRemoveLoad(t *testing.T) {
 	sb, err := sandbox.Create(ctx, c, sandbox.WithAgent("shell"), sandbox.WithWorkspace(ws))
 	require.NoError(t, err)
 	t.Cleanup(func() {
-		sb.Remove(ctx)
+		sb.Remove(ctx, sandbox.WithForce())
 		_ = exec.Command("sbx", "rm", "--force", sb.Name()).Run()
 	})
 

@@ -32,7 +32,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("create: %v", err)
 	}
-	defer sb.Remove(ctx) // disposable: tear it down on exit
+	defer sb.Remove(ctx, sandbox.WithForce()) // disposable: tear it down on exit
 	fmt.Printf("created sandbox %q (state=%s)\n", sb.Name(), sb.State())
 
 	// Run a command. WithAutoStart brings the VM up if Create left it stopped.

@@ -33,7 +33,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("create: %v", err)
 	}
-	defer sb.Remove(ctx)
+	defer sb.Remove(ctx, sandbox.WithForce())
 	if err := sb.Start(ctx); err != nil {
 		log.Fatalf("start: %v", err)
 	}

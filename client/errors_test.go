@@ -24,3 +24,16 @@ func TestMapHTTPError_PassthroughNon404(t *testing.T) {
 	require.ErrorAs(t, err, &ae)
 	require.Equal(t, 500, ae.Status)
 }
+
+// The 409 body is verbatim from a v0.56.0 daemon refusing DELETE on a running
+// sandbox.
+func TestMapHTTPError_InUse(t *testing.T) {
+	err := mapHTTPError("remove", &transport.HTTPStatusError{Status: 409, Body: []byte(
+		`{"code":"sandbox_in_use","message":"sandbox \"rmprobe\" is running or in use (e.g. an open SSH connection); stop it or close the connection, or retry with force to delete anyway"}`)})
+	require.ErrorIs(t, err, ErrSandboxInUse)
+	require.False(t, errors.Is(err, ErrSandboxExists))
+
+	err = mapHTTPError("create", &transport.HTTPStatusError{Status: 409, Body: []byte(`{"message":"exists"}`)})
+	require.ErrorIs(t, err, ErrSandboxExists)
+	require.False(t, errors.Is(err, ErrSandboxInUse))
+}

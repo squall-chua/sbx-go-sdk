@@ -37,7 +37,7 @@ func TestSmoke_CreateWithEnv(t *testing.T) {
 		sandbox.WithEnvFile(envFile),
 	)
 	require.NoError(t, err)
-	t.Cleanup(func() { sb.Remove(ctx) })
+	t.Cleanup(func() { sb.Remove(ctx, sandbox.WithForce()) })
 
 	code, r, err := exec.Exec(ctx, sb, []string{"env"}, exec.WithAutoStart())
 	require.NoError(t, err)
@@ -60,11 +60,11 @@ func TestSmoke_Prune(t *testing.T) {
 
 	stopped, err := sandbox.Create(ctx, c, sandbox.WithAgent("shell"), sandbox.WithWorkspace(t.TempDir()))
 	require.NoError(t, err)
-	t.Cleanup(func() { stopped.Remove(ctx) })
+	t.Cleanup(func() { stopped.Remove(ctx, sandbox.WithForce()) })
 
 	running, err := sandbox.Create(ctx, c, sandbox.WithAgent("shell"), sandbox.WithWorkspace(t.TempDir()))
 	require.NoError(t, err)
-	t.Cleanup(func() { running.Remove(ctx) })
+	t.Cleanup(func() { running.Remove(ctx, sandbox.WithForce()) })
 
 	require.NoError(t, stopped.Start(ctx))
 	require.NoError(t, running.Start(ctx))
