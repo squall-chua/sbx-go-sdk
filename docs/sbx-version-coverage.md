@@ -30,6 +30,10 @@ with a named spec) · **n/a** (needs no SDK surface).
 | v0.49.0 | never released (v0.49.1's notes say it was skipped) |
 | v0.49.1, v0.50.0, v0.50.1 | not recorded |
 | v0.51.0 | `0.49.0` |
+| v0.52.0 | never released (v0.53.0's notes say it was skipped) |
+| v0.53.0, v0.54.0, v0.54.1, v0.55.0, v0.55.2 | not recorded — this sync went from v0.51.0 straight to v0.56.0 |
+| v0.55.1 | never released as final (only v0.55.1-rc1) |
+| v0.56.0 | `0.61.0` |
 
 | Feature | sbx | SDK | Status |
 |---|---|---|---|
@@ -165,7 +169,7 @@ were checked instead.
 **Watch the next sync:** v0.53.0 reverses the v0.48.0 logout rename. `sbx logout`
 takes `--yes`/`-y` again, so `Client.Logout`'s `--force` will break. v0.53.0 also
 retires the `gemini` agent name and removes `--detach` and `--privileged` from
-`sbx exec`.
+`sbx exec`. All three were absorbed in the v0.56.0 sync, below.
 
 ### Breaking changes the SDK has absorbed
 
@@ -228,7 +232,7 @@ retires the `gemini` agent name and removes `--detach` and `--privileged` from
 | `mcp rm --registration-only` | — (v0.53.0 notes) | `mcp.RemoveRegistration` | covered — passes `--force` too, because it confirms and refuses with no TTY like a plain `rm`, verified live. `TestSmoke_MCPRemoveRegistration` checks that the registration is gone and a second call fails with "not found". That the credentials and running gateway copies survive comes from the help, not a probe. A plain `mcp rm` still clears the local OAuth token; the README lines that said hosted credentials survive it, and that an unregistered name exits 0, are corrected |
 | `mcp add --header`, `--disable-http2`, `--resource`, `--callback-port` | v0.43.0, v0.45.0, —, — | `mcp.WithHeaders`, `WithDisableHTTP2`, `WithResource`, `WithCallbackPort`; `Details.Headers`, `HeaderSecrets` | covered, partly verified. `TestSmoke_MCPAddRemoteHeaders` registers against a local listener: a header reaches the server on the `initialize` POST, and `mcp inspect --json` reports `headers` (values verbatim) and `header_secrets` (`{placeholder, stored}`), now decoded. A `${placeholder}` is filled from the global secret `mcp:NAME:PLACEHOLDER`: with it stored (`secret.SetToken`), the substituted value arrives and `header_secrets` reports `stored: true`. Without it the header is not sent, and the server lists as `needs-secret`. `--resource` is refused for a server with no OAuth ("does not require OAuth, so --resource cannot be applied"), so only that refusal is verified; the success path needs a real OAuth server. `--callback-port` only warns "has no effect" when no add-time authorization runs, which is always the case under `WithSkipAuth`. `--disable-http2` is accepted, but its effect cannot be seen against a plain-http listener. All four except `--callback-port` are refused with `--command`. **Leftover:** each `${placeholder}` makes the CLI store a global service secret `mcp:NAME:PLACEHOLDER:endpoint`, which neither `mcp rm` nor `rm --registration-only` deletes, verified live. Whether removing `mcp:NAME:PLACEHOLDER` takes it along was not tested. The test removes both, and `WithHeaders`' doc says to |
 | `secret set-custom --value-stdin` | v0.51.0 | `secret.SetCustom` | covered — a literal `Value` now goes on stdin, exactly as given with no newline, instead of `--value`, so it is out of argv and out of the CLI's error text. No signature change. **Behaviour change:** `--value` trimmed all leading and trailing whitespace; stdin drops only trailing CR/LF (`\n`, `\r\n`, several of them) and keeps spaces and tabs at either end. Embedded newlines are kept either way. So a value with surrounding spaces or tabs is now stored exactly, and stdin never keeps a line ending that `--value` dropped. Each case was compared by mask length. Verified live by the masked value, which keeps the stored length (`TestSmoke_SecretCustomValueStdin`); a mutation back to `--value` fails it |
-| `secret set-custom --header`, `--name`, `--format` | — | — | n/a, cloud-only — locally the CLI refuses each: "--header is only supported with --cloud: local custom secrets replace the placeholder wherever the sandbox sends it", "--name is only supported with --cloud: local custom secrets are addressed by --host, --env or --placeholder", "--format is only supported with --cloud". The SDK has no `--cloud` path |
+| `secret set-custom --header`, `--name`, `--format` | — | — | **superseded at v0.55.0 for `--header`**, see the v0.56.0 section. At v0.51.0: n/a, cloud-only — locally the CLI refuses each: "--header is only supported with --cloud: local custom secrets replace the placeholder wherever the sandbox sends it", "--name is only supported with --cloud: local custom secrets are addressed by --host, --env or --placeholder", "--format is only supported with --cloud". The SDK has no `--cloud` path |
 | `secret set --registry-auth-endpoint` | after v0.42.1 (absent from its help); probably v0.43.0 (behaviour described, flag not named) | `secret.RegistryCredential.AuthEndpoint` | covered, effect unverified — a field rather than a `SetOption`, so it cannot be passed to `SetToken` or `SetCustom`. The CLI accepts it with host-only, `--all-sandboxes` and `--sandbox` scopes, and refuses anything but an HTTPS URL without credentials, query or fragment, and its use without `--registry`. `TestSmoke_SecretRegistryAuthEndpoint` checks both live. `secret ls --json` does not show the endpoint, so that it is stored and used for a cross-host realm is unverified |
 | `secret rm --registry HOST` | — (in v0.42.1 too) | — | gap, **with a trap** — the SDK cannot remove a registry credential. `secret.Remove(scope, HOST)` sends `secret rm HOST -f`, which exits 0 and removes nothing for a registry host, verified live; the README example comment that called it "a service/registry secret" is corrected. Not a v0.51.0 change: v0.42.1's help already had `--registry` |
 | `kit inspect --resolved` / `--offline`, `kit validate --offline` | v0.51.0, v0.49.1 | `kit.InspectWith`, `ValidateWith` with `WithResolved`, `WithOffline` | covered — sibling functions, since `Inspect` and `Validate` take no options; both now delegate with byte-identical argv. `ValidateWith` refuses `WithResolved` locally. `--offline` is checked live by `TestSmoke_KitOffline`: with the daemon up only a v3 source kit tells it apart, because offline it is refused ("this load path has no kit builder configured"), and through `ValidateWith` that refusal is an `ErrKitRejected` report. A non-local reference is refused offline as a plain `*CLIError`. That offline needs no daemon is the CLI's claim, unverified. `--resolved` is checked live by `TestSmoke_KitResolved`: the parent must be an agent still embedded in the CLI (`gemini`, `claude-bedrock`, `claude-vertex` at v0.51.0); `claude` and `shell` are refused as "no longer a built-in agent", and an OCI reference or path is not accepted. Resolved, `Extends` is empty, `Sandbox` carries the parent's block and `Environment` merges both |
@@ -241,6 +245,56 @@ retires the `gemini` agent name and removes `--detach` and `--privileged` from
 | `template save --capture-mode`, `--description` (cloud) | — | — | gap, cloud |
 | New settings (46): `browser.*`, `clipboard.*`, `daemon.log.*`, `egress.*`, `kit.shortcuts.*`, `mcp.useServerNamePrefixes`, `model.*`, `no_proxy*`, `proxy`, `proxy.sshDirect`, `sandbox.fuse`, `skills.defaultMode`, `telemetry.disabled`, `tls.allowNegativeSerial`, and flags `feature.cloud-git-signing`, `feature.cloud-schedules`, `feature.diagnosticsAutoUpload*` (3), `feature.docker-hub-id-token`, `feature.governance-upsell`, `feature.gui-enabled`, `feature.sandbox-4k`, `feature.ssh-agent-context`, `feature.udp-egress` | v0.45.0–v0.51.0 | `settings` | covered — generic. Removed: `feature.sbx-api*`, `feature.shareSkills`, `feature.sandbox-nested`, `network.allow`, `network.deny` |
 | Security fixes (cp symlink escapes, daemon-socket ownership checks, OAuth redirect and interception fixes, git kit hardening, others) | v0.43.0–v0.51.0 | — | n/a — upgrade sbx. The SDK's own `CopyFrom` extractor is `os.Root`-confined and was never on the CLI's `cp` path |
+
+## v0.52.0 through v0.56.0
+
+This sync jumped from v0.51.0 to v0.56.0, and the daemon API went from `0.49.0`
+to `0.61.0`. The surface was diffed old-vs-new against the v0.51.0 `.deb` in the
+apt cache: the help tree (117 → 127 command pages), the CLI's REST op set and the
+server's handler set; see REVERSE_ENGINEERING.md §3. The **Release** column comes
+from the upstream notes (github.com/docker/sbx-releases and the docs release-notes
+page). The binary is still stripped, so the wire types were checked against live
+responses.
+
+### Breaking changes the SDK has absorbed
+
+| Change | Release | SDK | Status |
+|---|---|---|---|
+| The daemon refuses to delete a running sandbox without force: `DELETE /sandbox/{name}` answers 409 `{"code":"sandbox_in_use"}` | v0.55.0 (notes name `sbx rm` and `sbx env rm`) | `Sandbox.Remove`, new `client.ErrSandboxInUse` | covered — **behaviour change for callers**. A plain `Remove` on a running sandbox used to stop and delete it; now it fails with `ErrSandboxInUse` (that 409 used to map to `ErrSandboxExists`, which was wrong). Stop first or pass `WithForce`. The README, examples and integration cleanups now force, since the suite was leaking every sandbox it left running. `TestSmoke_CreateExecRemove` checks both paths live. `sbx-swarm-node` already passes `WithForce` |
+| `logout --force` back to `--yes`/`-y` | v0.53.0 | `Client.Logout` | covered — emits `--yes`. v0.56.0 still parses `--force`, without documenting it. Verified with the flag parser only; a real logout signs the maintainer out |
+| `gemini` agent retired | v0.53.0 | `kit.WithResolved` docs, `TestSmoke_KitResolved` | covered — `extends: gemini` is now refused ("retired and is no longer a built-in agent"). The test resolves `claude-bedrock`; `claude-vertex` also still resolves |
+| `exec`/`env exec` lose `--detach`, `--privileged`; local exec refuses `--detach-keys` | v0.53.0 | — | n/a — the SDK's exec is REST and never sent them |
+| Custom secrets: values under 8 characters are refused; substitution only into bound headers or `secret.custom.defaultHeaders`; HTTPS only unless `secret.allowPlaintextHTTP` | v0.55.0, v0.56.0 | `secret.SetCustom`, `CustomSecret.Headers`, `Custom.Headers`/`HeaderBinding` | covered — `--header` is now local and repeatable, so `Headers` sends one per entry. `secret ls --json` adds `headers` and `header_binding` (`named` or `default`), both decoded. A short value fails as a plain `*CLIError`. Repeating the same hosts and env without a placeholder now updates in place. All probed live |
+| Environment variables no longer read (`DOCKER_SANDBOXES_KIT_*`, `…_SSH_*`, `…_MODEL_PROVIDERS`, `…_CLIPBOARD_IMAGE_PASTE`, `DOCKER_SANDBOXES_USE_DHI`) | v0.53.0, v0.55.0 | — | n/a — the SDK sets none; use `settings.Set`. `DOCKER_SANDBOXES_API`, which the SDK reads, is still honoured, except for root since v0.54.0 |
+| `policy reset` restarts the daemon at once, then needs `policy init` without a TTY | v0.55.0 notes; help text | `policy.Reset` | unverified — not run here, as it wipes the host's policy store. `Reset` still sends `policy reset --force`; follow it with `policy.SetDefault` |
+| HTTP policy paths and query names/values match case-insensitively | v0.53.0 | `policy` HTTP rules | n/a — daemon-side matching |
+| `kit add` deprecated; the daemon's `AddKit` handler is gone | v0.56.0 | `Sandbox.AddKit` | covered for now — the CLI still does it client-side, and `TestSmoke_AddKitRecordsAbsolutePath` passes. Upstream says kits will only be addable at creation, so plan to move callers to `WithKit` |
+| `sbx ports` deprecated for `sbx port ls/publish/unpublish` | v0.54.0 | `Sandbox.Ports`, `PublishPort`, `UnpublishPort` | n/a — all REST, unchanged. `GET /sandbox/{name}/ports` lists only bound ports: a stopped sandbox gives `[]`, while `port ls --json` shows the retained mapping with `"inactive": true`. Publishing on a stopped sandbox is refused over REST ("cannot publish ports while sandbox is stopped") |
+
+### Wire-shape additions
+
+| Change | Release | SDK | Status |
+|---|---|---|---|
+| `GET /sandbox/{name}` adds `backend` | v0.56.0 | `Info.Backend` | covered — hand-typed; `"docker-next"` in every probe |
+| `inspect --json` adds `id`, `created_at`, `mcp_mode`, `mcp_servers` | v0.53.0, v0.54.0 | `Summary.ID`, `CreatedAt`, `MCPMode`, `MCPServers` | covered — `MCPServers` stays raw JSON: only `[]` was seen |
+| `diagnose --json` checks carry a stable `id` | v0.54.0 | `DiagnosticCheck.ID` | covered — match on it, not on `Name` |
+| `policy approval ls\|inspect\|respond` listed in help; JSON output | v0.55.0 | `policy.ListApprovals` … | covered since v0.51.0; entries still unseen |
+
+### New surface not wrapped (gaps)
+
+| Feature | Release | Status |
+|---|---|---|
+| `sbx df` (disk usage; REST `GetDiskUsage`) | v0.53.0, v0.55.0 | gap |
+| `sbx template prune` (REST `PruneImages`); `template ls --all/--digests/--no-trunc`; `template rm` by digest | v0.53.0, v0.55.0 | gap |
+| `sbx daemon logs [--tail N] [--follow]` | v0.55.0 | gap — `Client.DaemonLogPath` still points at the file |
+| Local `sbx volume ls [--sandbox]` / `volume rm NAME...` for retained kit volumes (REST `ListRetainedVolumes`, `RemoveRetainedVolumes`) | v0.56.0 | gap — `volume` is no longer cloud-only. Kit `volume@1` storage outlives `sbx rm` and is never removed automatically |
+| `mcp add --sandbox-identity-headers`; `mcp inspect --sandbox`, `mcp rm --registration-only --sandbox` | v0.56.0, v0.53.0 | gap |
+| `create`/`run --page-size 4k\|16k\|64k` | v0.55.0 | gap |
+| `secret ls --host/--env-name/--placeholder`, `secret rm --placeholder` | v0.55.0+ | gap — filter `secret.List` client-side |
+| `exec`/`run --no-progress` | v0.55.0 | n/a — exec is REST |
+| REST ops the v0.56.0 CLI calls that v0.51.0's did not, beyond the rows above (`GetDaemonInfo` and `GetDaemonDiagnostics` were already documented routes): `ShutdownDaemon`, `SandboxIdentity`/`ReleaseSandboxIdentity`, `RequestSandboxPorts`, `PostSandboxDebugVM`/`DeleteSandboxDebugVM` | — | gap, unprobed |
+| New settings: `claude.chrome`, `egress.stalledConnectionTimeoutSeconds`, `tls.postQuantumKeyExchange`, `clone.legacyTcpRemote`, `clone.originFromSource`, `mounts.allowSensitiveState`, `secret.custom.defaultHeaders`, `secret.allowPlaintextHTTP` | v0.53.0–v0.56.0 | covered — generic `settings`. `sbx gui` was removed (v0.55.0) |
+| Security fixes (CVE-2026-126330, CVE-2026-126139, CVE-2026-136998, SSH config hardening, others) | v0.53.0–v0.56.0 | n/a — upgrade sbx. v0.54.0 asks to rerun `sbx setup ssh`; `ssh.Setup` does that |
 
 ## Create-request fields the daemon accepts but the CLI cannot pass
 
@@ -328,3 +382,12 @@ and `GOWORK=… go build ./...` plus `go vet ./internal/sandbox/` are clean in
 (`internal/sandbox/sdkbackend.go`'s `PolicyRemoveRule`), which fails outright
 against a v0.51.0 CLI without this sync's `--force`, so it needs the SDK release
 that carries the fix before it moves to v0.51.0.
+
+**The v0.56.0 sync ran the check and it passed.** The only signature changes are
+added fields (`CustomSecret.Headers`, `Custom.Headers`/`HeaderBinding`,
+`Summary.ID`/`CreatedAt`/`MCPMode`/`MCPServers`, `DiagnosticCheck.ID`,
+`Info.Backend`) and the new `client.ErrSandboxInUse`. `GOWORK=… go build ./...`
+and `go vet ./internal/sandbox/` are clean in `sbx-swarm-node`. Its
+`sdkbackend.go` already removes with `WithForce`, so the new refusal of a plain
+`Remove` on a running sandbox does not reach it. Its `SetCustom` call now fails
+on values under 8 characters, which is upstream's rule.

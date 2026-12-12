@@ -1,7 +1,7 @@
 # sbx-go-sdk
 
 [![Go 1.25](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go)](https://go.dev/)
-[![sbx v0.51.0](https://img.shields.io/badge/sbx-v0.51.0-2496ED?logo=docker)](https://docs.docker.com/)
+[![sbx v0.56.0](https://img.shields.io/badge/sbx-v0.56.0-2496ED?logo=docker)](https://docs.docker.com/)
 [![Go Reference](https://pkg.go.dev/badge/github.com/squall-chua/sbx-go-sdk.svg)](https://pkg.go.dev/github.com/squall-chua/sbx-go-sdk)
 
 A Go SDK for automating **Docker Sandboxes** (`sbx`) — isolated micro-VM environments
@@ -17,7 +17,7 @@ sb, _ := sandbox.Create(ctx, c,                                 // provision a s
     sandbox.WithAgent("claude"),
     sandbox.WithWorkspace("."),
 )
-defer sb.Remove(ctx)
+defer sb.Remove(ctx, sandbox.WithForce())
 
 code, out, _ := exec.Exec(ctx, sb,                              // run a command inside it
     []string{"claude", "-p", "summarise the repo"},
@@ -153,7 +153,7 @@ sbx login
 **4. Verify** the CLI and daemon are healthy:
 
 ```bash
-sbx version    # CLI + daemon version (target this SDK against v0.51.0)
+sbx version    # CLI + daemon version (target this SDK against v0.56.0)
 sbx diagnose   # diagnose install / daemon issues
 sbx ls         # list sandboxes (an empty list means the daemon is reachable)
 ```
@@ -175,7 +175,7 @@ Requires:
   [Set up `sbx`](#set-up-sbx-prerequisite) above. The SDK shells out to it for create/run/cp/etc.
 - A reachable **`sandboxd`** — pass `client.WithAutoStart()` and the SDK will start it for you.
 
-This SDK is built and live-verified against **`sbx` / `sandboxd` v0.51.0** (daemon API `0.49.0`);
+This SDK is built and live-verified against **`sbx` / `sandboxd` v0.56.0** (daemon API `0.61.0`);
 see [Version alignment](#version-alignment) for how it tracks newer `sbx` releases.
 
 ## Quick start
@@ -211,7 +211,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer sb.Remove(ctx) // disposable: clean it up when done
+	defer sb.Remove(ctx, sandbox.WithForce()) // disposable: clean it up when done
 
 	// 3. Run a command. WithAutoStart brings the VM up if Create left it stopped.
 	code, out, err := exec.Exec(ctx, sb,
@@ -272,7 +272,7 @@ shipped in; `v0.32.0` is the SDK's baseline, the release it debuted against.
 | Start / stop / remove | `stop`, `rm` | v0.32.0 | `sb.Start`, `sb.Stop`, `sb.Remove` | ✅ |
 | Stable per-sandbox ID | — | v0.33.0 | `sb.ID()` | ✅ |
 | Mount-policy-denied flag | — | v0.33.0 | `sb.MountPolicyDenied()` | ✅ |
-| Working dirs, host mounts, last use | — | v0.43.0 / v0.51.0 | `sb.Inspect` → `WorkingDir`, `EffectiveWorkingDir`, `HostMounts`, `RuntimeMounts`, `LastUsedAt`; `sb.Summary` also has `CreatedVersion` | ⚠️ `RuntimeMounts` stays raw JSON: only `[]` was ever seen |
+| Working dirs, host mounts, last use | — | v0.43.0 / v0.51.0 | `sb.Inspect` → `WorkingDir`, `EffectiveWorkingDir`, `HostMounts`, `RuntimeMounts`, `LastUsedAt`; `sb.Summary` also has `CreatedVersion`, `MCPMode`, `MCPServers` (v0.54.0); `Info.Backend` (v0.56.0) | ⚠️ `RuntimeMounts` stays raw JSON: only `[]` was ever seen |
 | Force-remove an active session | `rm -f` | v0.35.0 | `sandbox.WithForce()` | ✅ |
 | Remove every sandbox at once | `rm --all` | v0.37.0 | — | ❌ loop over `sandbox.List` |
 | Publish ports at create time | `-p/--publish` | v0.37.0 | `sandbox.WithPublish` | ✅ |
@@ -341,7 +341,7 @@ shipped in; `v0.32.0` is the SDK's baseline, the release it debuted against.
 | Store a service token | `secret set` | v0.32.0 | `secret.SetToken` | ✅ written to stdin, never the argument vector |
 | Store registry credentials | `secret set --registry` | v0.32.0 | `secret.SetRegistry` | ✅ written to stdin; `AuthEndpoint` sets `--registry-auth-endpoint` for a cross-host auth realm (v0.51.0) |
 | Remove registry credentials | `secret rm --registry` | by v0.42.1 | — | ❌ `secret.Remove` on a registry host exits 0 and removes nothing |
-| Store a custom host secret | `secret set-custom` | v0.32.0 | `secret.SetCustom` | ✅ the value goes on stdin (`--value-stdin`, v0.51.0), never in argv |
+| Store a custom host secret | `secret set-custom` | v0.32.0 | `secret.SetCustom` | ✅ the value goes on stdin (`--value-stdin`, v0.51.0), never in argv; `Headers` binds `--header` (v0.55.0). Values under 8 characters are refused since v0.55.0 |
 | Host wildcards on a custom secret | `--host` | v0.33.0 | `secret.SetCustom` | ✅ the pattern passes straight through |
 | Import credentials from host env | `secret import` | v0.35.0 | `secret.Import`, `secret.ImportAll` | ✅ |
 | List / remove | `secret ls`, `secret rm` | v0.32.0 | `secret.List`, `ListRaw`, `Remove`, `RemoveCustom` | ✅ `List` reads `secret ls --json` (v0.42.0); `ListRaw` returns the text |
@@ -357,7 +357,7 @@ shipped in; `v0.32.0` is the SDK's baseline, the release it debuted against.
 | Inspect a kit | `kit inspect` | v0.34.0 | `kit.Inspect` | ⚠️ upstream omits the `files/` payload from `--json` |
 | Validate a kit | `kit validate` | v0.34.0 | `kit.Validate` | ✅ OCI references are refused by the CLI |
 | Kit builder sandbox | `kit builder status` / `history` / `rm` | by v0.51.0 | `kit.BuilderStatusRaw`, `kit.BuilderHistoryRaw`, `kit.RemoveBuilder` | ⚠️ text only; any `history` call creates the builder |
-| Inspect/validate offline, inspect resolved | `kit inspect --offline/--resolved`, `kit validate --offline` | v0.49.1 / v0.51.0 | `kit.InspectWith`, `kit.ValidateWith` + `kit.WithOffline`, `kit.WithResolved` | ⚠️ `--resolved` parents must be agents still embedded in the CLI (`gemini`, `claude-bedrock`, `claude-vertex` at v0.51.0) |
+| Inspect/validate offline, inspect resolved | `kit inspect --offline/--resolved`, `kit validate --offline` | v0.49.1 / v0.51.0 | `kit.InspectWith`, `kit.ValidateWith` + `kit.WithOffline`, `kit.WithResolved` | ⚠️ `--resolved` parents must be agents still embedded in the CLI (`claude-bedrock`, `claude-vertex` at v0.56.0; `gemini` was retired in v0.53.0) |
 | Pack a kit into a ZIP | `kit pack` | v0.34.0 | `kit.Pack` | ✅ |
 | Push / pull an OCI v2 artifact | `kit push`, `kit pull` | v0.34.0 | `kit.Push`, `kit.Pull` | ⚠️ never completed against a live registry |
 | Attach kits at create time | `create --kit` | v0.34.0 | `sandbox.WithKit` | ✅ |
@@ -542,9 +542,10 @@ decode as zero values.
 ```go
 _ = sb.Start(ctx)   // bring the micro-VM up
 _ = sb.Stop(ctx)    // bring it down, keep the sandbox
-_ = sb.Remove(ctx)  // delete it (no confirmation prompt)
+_ = sb.Remove(ctx)  // delete a stopped one (no confirmation prompt)
 
-// Force-remove one with an active session (e.g. an open SSH connection):
+// A running one, or one with an active session (e.g. an open SSH connection),
+// is refused with client.ErrSandboxInUse since sbx v0.55.0; force it:
 _ = sb.Remove(ctx, sandbox.WithForce())
 ```
 
@@ -1072,12 +1073,12 @@ source. Invoke it with `/sbx-go-sdk`.
 ## Version alignment
 
 This SDK is **pinned to a tested `sbx` / `sandboxd` range**. It is currently built and
-live-verified against **`sbx` v0.51.0** with daemon REST **`api_version 0.49.0`**. Both values
+live-verified against **`sbx` v0.56.0** with daemon REST **`api_version 0.61.0`**. Both values
 are exported constants you can read at runtime:
 
 ```go
-client.ClientVersion    // "v0.51.0" — the sbx/daemon version the SDK was built against
-client.TestedAPIVersion // "0.49.0"  — the daemon REST api_version its wire types were validated against
+client.ClientVersion    // "v0.56.0" — the sbx/daemon version the SDK was built against
+client.TestedAPIVersion // "0.61.0"  — the daemon REST api_version its wire types were validated against
 ```
 
 **Why a pin exists.** The [transport is hybrid](#how-it-works): REST wire structs are generated
