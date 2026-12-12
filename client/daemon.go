@@ -38,13 +38,13 @@ type versionResponse struct {
 }
 
 // ClientVersion is the sbx/daemon version this SDK was built/tested against.
-const ClientVersion = "v0.51.0"
+const ClientVersion = "v0.56.0"
 
 // TestedAPIVersion is the daemon REST api_version this SDK's wire types were
 // generated from and validated against (see DaemonHealthResponse.APIVersion). The
 // integration contract test (TestContract_VersionAlignment) fails when a live
 // daemon drifts from it, signalling a re-sync is due.
-const TestedAPIVersion = "0.49.0"
+const TestedAPIVersion = "0.61.0"
 
 // CheckVersion asks the daemon whether this client is compatible.
 //
@@ -238,25 +238,30 @@ func (c *Client) Login(ctx context.Context, username, token string) error {
 	return err
 }
 
-// Logout signs out of Docker (`sbx logout --force`).
+// Logout signs out of Docker (`sbx logout --yes`).
 //
 // It **stops every running sandbox** first — that is upstream's behaviour, not
-// this SDK's addition. --force is always passed, because the confirmation prompt
-// would otherwise block on non-interactive stdin. (sbx v0.51.0 renamed the
-// flag from --yes, which it no longer accepts.) Sandboxes are stopped, not
-// removed; their state survives.
+// this SDK's addition. --yes is always passed, because the confirmation prompt
+// would otherwise block on non-interactive stdin. (v0.48.0 renamed the flag to
+// --force and v0.53.0 back to --yes; v0.56.0 still parses --force but no
+// longer documents it.) Sandboxes are stopped, not removed; their state
+// survives.
 func (c *Client) Logout(ctx context.Context) error {
 	r, err := c.runnerOrErr()
 	if err != nil {
 		return err
 	}
-	_, err = r.Capture(ctx, nil, "logout", "--force")
+	_, err = r.Capture(ctx, nil, "logout", "--yes")
 	return err
 }
 
 // DiagnosticCheck is one check from `sbx diagnose --json`. Detail and Hint are
 // often empty; Hint carries the CLI's remediation advice when it has one.
 type DiagnosticCheck struct {
+	// ID is a stable key for the check, e.g. "cli-binary" (sbx v0.54.0). Match
+	// on it, not on Name, which is display text that can change. "" from an
+	// older CLI.
+	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Status  string `json:"status"` // "pass" | "warn" | "fail" | "skip"
 	Message string `json:"message"`
