@@ -107,8 +107,8 @@ func TestLogout_AlwaysSkipsTheConfirmationPrompt(t *testing.T) {
 
 	args, err := os.ReadFile(argFile)
 	require.NoError(t, err)
-	require.Contains(t, string(args), "logout --force",
-		"without --force the prompt blocks on non-interactive stdin; sbx v0.51.0 rejects --yes")
+	require.Contains(t, string(args), "logout --yes",
+		"without --yes the prompt blocks on non-interactive stdin; v0.53.0 restored --yes")
 }
 
 func TestDiagnose_FailCountDrivesOK(t *testing.T) {

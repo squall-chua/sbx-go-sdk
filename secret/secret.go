@@ -19,6 +19,13 @@ type CustomSecret struct {
 	Env         string   // env var set (to the placeholder) inside the sandbox
 	Value       string   // the real secret; leave empty when a resolver option supplies it
 	Placeholder string   // optional; supports a {rand} suffix
+	// Headers are the request headers the proxy puts the secret in (repeatable
+	// --header, local since sbx v0.55.0). Since v0.55.0 a local custom secret is
+	// substituted only into its bound headers, or with none given into the
+	// secret.custom.defaultHeaders setting's list (Authorization, X-Api-Key,
+	// Api-Key, X-Auth-Token, Private-Token, X-Goog-Api-Key, DD-API-KEY at
+	// v0.56.0). Name the header when the service reads its key from another.
+	Headers []string
 }
 
 // scopeArgs returns nothing for global ("") or `--sandbox NAME` for a sandbox.
@@ -45,12 +52,16 @@ func scopeArgs(scope string) []string {
 // FromCommand instead of a Value to have the daemon resolve it on demand,
 // which keeps the secret out of the store as well.
 //
-// SetCustom has no pre-flight existing-entry check, and at v0.51.0 needs
-// none: no replace case prompts. Reusing an Env already set in scope is an
-// error ("already exists … with placeholder …") unless Placeholder repeats that
-// entry's placeholder, which updates it in place, host included. Reusing an
-// explicit Placeholder replaces the entry that held it, with only a warning.
-// All verified live.
+// SetCustom has no pre-flight existing-entry check, and needs none: no replace
+// case prompts. Since v0.55.0, repeating the same hosts and Env in a scope
+// without a Placeholder updates that entry in place and keeps its placeholder.
+// Reusing the Env with other hosts is an error ("already exists … with
+// placeholder …") unless Placeholder repeats that entry's placeholder, which
+// updates it in place, host included. Reusing an explicit Placeholder replaces
+// the entry that held it, with only a warning. Verified live at v0.56.0.
+//
+// Since v0.55.0 the CLI refuses a value shorter than 8 characters ("the secret
+// value must be at least 8 characters"), as a plain *client.CLIError.
 func SetCustom(ctx context.Context, c *client.Client, scope string, s CustomSecret, opts ...SetOption) error {
 	var cfg setConfig
 	for _, o := range opts {
@@ -68,6 +79,9 @@ func SetCustom(ctx context.Context, c *client.Client, scope string, s CustomSecr
 		args = append(args, "--host", h)
 	}
 	args = append(args, "--env", s.Env)
+	for _, h := range s.Headers {
+		args = append(args, "--header", h)
+	}
 	resolver, resolved := cfg.resolverArgs()
 	if resolved {
 		args = append(args, resolver...)
@@ -112,6 +126,11 @@ type Custom struct {
 	// refresh policy instead, e.g. "command:vault read -field=k s/ai (30m)".
 	// Never the real secret either way.
 	ValueMasked string
+	// Headers are the bound headers, nil when none were named, and
+	// HeaderBinding how the proxy picks them: "named", or "default" for the
+	// secret.custom.defaultHeaders list (sbx v0.55.0). "" from an older CLI.
+	Headers       []string
+	HeaderBinding string
 }
 
 // Secrets is the parsed `sbx secret ls` output: the standard list (service +
@@ -154,17 +173,19 @@ func ListRaw(ctx context.Context, c *client.Client, scope string) (string, error
 
 // secretJSON is one entry of either list in `sbx secret ls --json`.
 type secretJSON struct {
-	Scope       string   `json:"scope"`
-	Type        string   `json:"type"`
-	Name        string   `json:"name"`
-	Targets     []string `json:"targets"`
-	Env         string   `json:"env"`
-	Placeholder string   `json:"placeholder"`
-	Secret      string   `json:"secret"`
-	Username    string   `json:"username"`
-	Kind        string   `json:"kind"`
-	Source      string   `json:"source"`
-	Refresh     string   `json:"refresh"`
+	Scope         string   `json:"scope"`
+	Type          string   `json:"type"`
+	Name          string   `json:"name"`
+	Targets       []string `json:"targets"`
+	Env           string   `json:"env"`
+	Placeholder   string   `json:"placeholder"`
+	Secret        string   `json:"secret"`
+	Username      string   `json:"username"`
+	Kind          string   `json:"kind"`
+	Source        string   `json:"source"`
+	Refresh       string   `json:"refresh"`
+	Headers       []string `json:"headers"`
+	HeaderBinding string   `json:"header_binding"`
 }
 
 // masked rebuilds the text table's SECRET column, so ValueMasked reads the same
@@ -204,11 +225,13 @@ func parseSecretList(raw string) (*Secrets, error) {
 	}
 	for _, s := range *v.CustomSecrets {
 		out.Custom = append(out.Custom, Custom{
-			Scope:       normScope(s.Scope),
-			Targets:     strings.Join(s.Targets, ", "),
-			Env:         s.Env,
-			Placeholder: s.Placeholder,
-			ValueMasked: s.masked(),
+			Scope:         normScope(s.Scope),
+			Targets:       strings.Join(s.Targets, ", "),
+			Env:           s.Env,
+			Placeholder:   s.Placeholder,
+			ValueMasked:   s.masked(),
+			Headers:       s.Headers,
+			HeaderBinding: s.HeaderBinding,
 		})
 	}
 	return out, nil

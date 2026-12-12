@@ -11,9 +11,13 @@ import (
 
 // Sentinels callers branch on.
 var (
-	ErrSandboxNotFound     = errors.New("sandbox not found")
-	ErrSandboxExists       = errors.New("sandbox already exists")
-	ErrSandboxNotRunning   = errors.New("sandbox not running")
+	ErrSandboxNotFound   = errors.New("sandbox not found")
+	ErrSandboxExists     = errors.New("sandbox already exists")
+	ErrSandboxNotRunning = errors.New("sandbox not running")
+	// ErrSandboxInUse reports a 409 "sandbox_in_use": since sbx v0.55.0 the
+	// daemon refuses to delete a running sandbox, not only one with an open
+	// session. Stop it first, or remove with force.
+	ErrSandboxInUse        = errors.New("sandbox running or in use")
 	ErrExecNotFound        = errors.New("exec not found")
 	ErrIncompatibleVersion = errors.New("incompatible sbx/daemon version")
 	ErrDaemonNotRunning    = errors.New("sandboxd not running")
@@ -78,6 +82,12 @@ func mapHTTPError(op string, err error) error {
 	case 404:
 		return errors.Join(ErrSandboxNotFound, ae)
 	case 409:
+		var b struct {
+			Code string `json:"code"`
+		}
+		if json.Unmarshal(se.Body, &b) == nil && b.Code == "sandbox_in_use" {
+			return errors.Join(ErrSandboxInUse, ae)
+		}
 		return errors.Join(ErrSandboxExists, ae)
 	}
 	return ae

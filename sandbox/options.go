@@ -5,8 +5,8 @@ import "io"
 // Option configures a sandbox Definition.
 type Option func(*Definition)
 
-// WithAgent sets the agent (claude, codex, copilot, cursor, docker-agent, droid,
-// gemini, kiro, opencode, shell). Required.
+// WithAgent sets the agent (claude, codex, copilot, cursor, devin, docker-agent,
+// droid, kiro, opencode, shell; gemini was retired in v0.53.0). Required.
 func WithAgent(a string) Option { return func(d *Definition) { d.agent = a } }
 
 // WithWorkspace adds a host workspace (repeatable). Append ":ro" for read-only.

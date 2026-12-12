@@ -1,6 +1,6 @@
 # `sbx` CLI — Reverse Engineering Notes
 
-Reverse-engineered from `/usr/bin/sbx`. From v0.51.0 that is a **stripped** Go 1.27.3 binary: no symbol
+Reverse-engineered from `/usr/bin/sbx`. From v0.51.0 that is a **stripped** Go binary (1.27.3 at v0.51.0, 1.27.4 at v0.56.0): no symbol
 table and no DWARF, though the pclntab function names survive, so `strings` still recovers the op
 and handler names (§4). Up to v0.42.1 it was unstripped, with DWARF.
 
@@ -9,14 +9,40 @@ and handler names (§4). Up to v0.42.1 it was unstripped, with DWARF.
 > the drift gate. If a version marker below ever disagrees with that table,
 > the table wins.
 
-- **Module:** `github.com/docker/sandboxes` `v0.51.0`
+- **Module:** `github.com/docker/sandboxes` `v0.56.0`
 - **Main package:** `github.com/docker/sandboxes/cli-plugin/cmd/sandboxes`
-- **Daemon API version:** `0.49.0` (build `7d55286de0c775148b985ed349f760f1eba06203`)
+- **Daemon API version:** `0.61.0` (build `2b95432640d336c41dba1c8fe465a6d10d05468d`)
 - **What it is:** Docker Sandboxes — isolated micro-VM sandboxes for AI coding agents.
   Shipped both as a standalone `sbx` binary and as a `docker sandboxes` CLI plugin.
 - **Single-binary model (like docker/dockerd):** the same binary is both the CLI
   *and* the `sandboxd` daemon. The CLI re-execs itself to start the daemon.
 
+> Refreshed for **v0.56.0** (daemon api `0.49.0` → `0.61.0`), diffed against the v0.51.0 binary
+> from `/var/cache/apt/archives/docker-sbx_0.51.0-…deb`. Per-release attribution and SDK status are in
+> docs/sbx-version-coverage.md. The package now also ships `/usr/bin/llmman`, which was not examined.
+>
+> - **Help tree:** 117 → 127 pages. New: `inspect` (now listed), `df`, `daemon logs`,
+>   `port ls|publish|unpublish` (`ports` is hidden and deprecated), `template prune`, and
+>   `policy approval …` is now listed. Gone: `create gemini`.
+> - **CLI REST ops (13 new):** `GetDiskUsage`, `PruneImages`, `ListRetainedVolumes`,
+>   `RemoveRetainedVolumes`, `PublishSandboxPorts`, `RequestSandboxPorts`, `SandboxIdentity`,
+>   `ReleaseSandboxIdentity`, `PostSandboxDebugVM`, `DeleteSandboxDebugVM`, `ShutdownDaemon`,
+>   `GetDaemonInfo`, `GetDaemonDiagnostics`. None removed.
+> - **Server handlers:** 7 added (`GetDiskUsage`, `ListRetainedVolumes`, `PruneImages`,
+>   `PublishSandboxPorts`, `ReleaseSandboxIdentity`, `RemoveRetainedVolumes`, `SandboxIdentity`);
+>   `AddKit` removed. `sbx kit add` still works, client-side, and is deprecated.
+> - **`DELETE /sandbox/{name}` refuses a running sandbox** without `?force=true`:
+>   `409 {"code":"sandbox_in_use","message":"sandbox \"X\" is running or in use (e.g. an open SSH
+>   connection); stop it or close the connection, or retry with force to delete anyway"}`.
+>   Through v0.51.0 it stopped and deleted it.
+> - **Wire types:** `GET /sandbox/{name}` adds only `backend` (`"docker-next"`). `inspect --json`
+>   adds `id`, `created_at`, `mcp_mode`, `mcp_servers`; `diagnose --json` checks add `id`;
+>   `secret ls --json` custom rows add `headers` and `header_binding`.
+> - **`GET /sandbox/{name}/ports` lists bound ports only.** On a stopped sandbox it is `[]`, while
+>   `port ls --json` shows the retained mapping with `"inactive": true`. `POST …/ports` on a stopped
+>   sandbox is refused: "cannot publish ports while sandbox is stopped".
+> - **`logout` takes `--yes`/`-y` again** (v0.53.0); `--force` still parses but is undocumented.
+>
 > Refreshed for **v0.51.0** (daemon api `0.28.0` → `0.49.0`). This sync jumped straight from
 > v0.42.1, and the per-release attribution is in docs/sbx-version-coverage.md. The diff was taken
 > old-vs-new against the v0.42.1 binary, recovered from
@@ -530,7 +556,7 @@ Base: `http://localhost` over the unix socket. Echo router. `{name}` = sandbox i
 | GET  | `/sandbox` | list sandboxes |
 | POST | `/sandbox` | create a sandbox |
 | GET  | `/sandbox/{name}` | inspect sandbox |
-| DELETE | `/sandbox/{name}` | remove sandbox |
+| DELETE | `/sandbox/{name}` | remove sandbox; `?force=true` for a running or in-use one (409 `sandbox_in_use` without it since v0.55.0) |
 | POST | `/sandbox/{name}/start` | start sandbox |
 | POST | `/sandbox/{name}/stop` | stop sandbox |
 | POST | `/sandbox/{name}/exec` | create/run an exec (attach via conn upgrade/hijack) |

@@ -37,6 +37,10 @@ func TestSmoke_SandboxSummary(t *testing.T) {
 	}))
 	t.Cleanup(func() { _ = secret.RemoveCustom(ctx, c, sb.Name(), "api.summary.test") })
 
+	info0, err := sb.Inspect(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, info0.Backend, "v0.56.0 daemons report a backend")
+
 	s, err := sb.Summary(ctx)
 	require.NoError(t, err)
 
@@ -63,6 +67,12 @@ func TestSmoke_SandboxSummary(t *testing.T) {
 	require.Contains(t, s.HostMounts, wsMount, "the workspace is a host mount")
 	require.NotNil(t, s.RuntimeMounts)
 
+	// The v0.53.0/v0.54.0 keys.
+	require.Equal(t, info0.Id, s.ID)
+	require.False(t, s.CreatedAt.IsZero())
+	require.Contains(t, []string{"static", "dynamic"}, s.MCPMode)
+	require.NotNil(t, s.MCPServers)
+
 	info, err := sb.Inspect(ctx)
 	require.NoError(t, err)
 	require.NotNil(t, info.EffectiveWorkingDir)
@@ -86,6 +96,9 @@ func TestSmoke_Diagnose(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, d.Version)
 	require.NotEmpty(t, d.Checks)
+	for _, ck := range d.Checks {
+		require.NotEmpty(t, ck.ID, "every check carries a stable id since v0.54.0")
+	}
 	require.Equal(t, len(d.Checks), d.Summary.Pass+d.Summary.Warn+d.Summary.Fail+d.Summary.Skip,
 		"the summary must account for every check")
 	for _, ch := range d.Checks {

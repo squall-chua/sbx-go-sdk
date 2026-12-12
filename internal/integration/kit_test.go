@@ -105,7 +105,7 @@ func TestSmoke_AddKitRecordsAbsolutePath(t *testing.T) {
 		sandbox.WithWorkspace(t.TempDir()),
 	)
 	require.NoError(t, err)
-	t.Cleanup(func() { sb.Remove(ctx) })
+	t.Cleanup(func() { sb.Remove(ctx, sandbox.WithForce()) })
 
 	dir := fixtureKitV3(t)
 	t.Chdir(filepath.Dir(dir))

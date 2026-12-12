@@ -21,7 +21,7 @@ func TestSmoke_PortsCpTemplate(t *testing.T) {
 
 	sb, err := sandbox.Create(ctx, c, sandbox.WithAgent("shell"), sandbox.WithWorkspace(t.TempDir()))
 	require.NoError(t, err)
-	t.Cleanup(func() { sb.Remove(ctx) })
+	t.Cleanup(func() { sb.Remove(ctx, sandbox.WithForce()) })
 
 	// ports: publish + list
 	_, err = sb.PublishPort(ctx, sandbox.Port{SandboxPort: 8080, HostPort: 0, HostIP: "127.0.0.1", Protocol: "tcp"})

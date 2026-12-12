@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/squall-chua/sbx-go-sdk/client"
 	"github.com/squall-chua/sbx-go-sdk/internal/api"
@@ -21,6 +22,11 @@ import (
 // Assembled CLI-side, so this shells out. Fields the CLI omits when they are
 // empty or trivially false decode as zero values; see each field.
 type Summary struct {
+	// ID and CreatedAt mirror Info.Id and Info.CreatedAt (sbx v0.53.0); zero
+	// from an older CLI.
+	ID        string    `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+
 	Name      string   `json:"name"`
 	Agent     string   `json:"agent"`
 	Kits      []string `json:"kits"`
@@ -50,12 +56,19 @@ type Summary struct {
 	// MCPGateway reports whether an MCP gateway is configured for the sandbox.
 	MCPGateway bool `json:"mcp_gateway"`
 
+	// MCPMode is the sandbox's MCP mode, "static" or "dynamic", and MCPServers
+	// its connected servers (sbx v0.54.0). MCPServers stays raw: every probe
+	// at v0.56.0 returned an empty list, so the element shape is unknown.
+	MCPMode    string            `json:"mcp_mode"`
+	MCPServers []json.RawMessage `json:"mcp_servers"`
+
 	// Ports holds the published ports as the CLI formats them, e.g.
 	// "127.0.0.1:44624->8080/tcp". Use Sandbox.Ports for structured values.
 	Ports []string `json:"ports"`
 
 	// Sessions is the number of active sessions (an attached agent, an open SSH
-	// connection). A non-zero count is what makes a plain Remove fail.
+	// connection). A non-zero count makes a plain Remove fail, and since sbx
+	// v0.55.0 so does a running sandbox with none.
 	Sessions int `json:"sessions"`
 
 	DaemonVersion string `json:"daemon_version"`

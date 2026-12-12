@@ -18,6 +18,6 @@ go run ./examples/run-agent shell    # or: claude, codex, gemini, …
 go run ./examples/resources
 ```
 
-Each program creates a disposable sandbox and removes it on exit (`defer sb.Remove(ctx)`), so
+Each program creates a disposable sandbox and removes it on exit (`defer sb.Remove(ctx, sandbox.WithForce())`), so
 they leave no sandboxes behind. They do not call `client.Reset`, which would wipe all daemon
 state.
